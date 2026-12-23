@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidAmount(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000000000;
+    }
+
+    function isValidPct(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email', 'currency', 'monthlyIncome',
+          'emergencyTargetMonths', 'cashReserve', 'riskProfile',
+          'needsPct', 'wantsPct', 'investPct', 'bufferPct',
+          'seededStarter', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'currency', 'monthlyIncome',
+          'emergencyTargetMonths', 'cashReserve', 'riskProfile',
+          'needsPct', 'wantsPct', 'investPct', 'bufferPct',
+          'seededStarter', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.currency in ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'INR', 'JPY']
+        && isValidAmount(data.monthlyIncome)
+        && (data.emergencyTargetMonths is int || data.emergencyTargetMonths is float)
+        && data.emergencyTargetMonths >= 1 && data.emergencyTargetMonths <= 36
+        && isValidAmount(data.cashReserve)
+        && data.riskProfile in ['conservative', 'balanced', 'growth']
+        && isValidPct(data.needsPct)
+        && isValidPct(data.wantsPct)
+        && isValidPct(data.investPct)
+        && isValidPct(data.bufferPct)
+        && (data.needsPct + data.wantsPct + data.investPct + data.bufferPct) == 100
+        && data.seededStarter is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudget(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'group', 'monthlyLimit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'group', 'monthlyLimit', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && data.group in ['needs', 'wants', 'savings']
+        && isValidAmount(data.monthlyLimit)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'merchant', 'category', 'type',
+          'amount', 'recurring', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'merchant', 'category', 'type',
+          'amount', 'recurring', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidDateString(data.date)
+        && data.merchant is string && data.merchant.size() >= 1 && data.merchant.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && data.type in ['expense', 'income', 'investment']
+        && isValidAmount(data.amount)
+        && data.recurring is bool
+        && data.note is string && data.note.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHolding(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'symbol', 'name', 'assetClass', 'shares',
+          'avgCost', 'currentPrice', 'targetPct',
+          'dividendYieldPct', 'expenseRatioPct', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'symbol', 'name', 'assetClass', 'shares',
+          'avgCost', 'currentPrice', 'targetPct',
+          'dividendYieldPct', 'expenseRatioPct', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 12
+        && data.symbol.matches('^[A-Z0-9.\\-]{1,12}$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.assetClass in ['equities', 'bonds', 'international', 'cash', 'crypto', 'real_estate']
+        && isValidAmount(data.shares)
+        && isValidAmount(data.avgCost)
+        && isValidAmount(data.currentPrice)
+        && isValidPct(data.targetPct)
+        && isValidPct(data.dividendYieldPct)
+        && (data.expenseRatioPct is int || data.expenseRatioPct is float)
+        && data.expenseRatioPct >= 0 && data.expenseRatioPct <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'targetAmount', 'currentAmount',
+          'targetDate', 'monthlyContribution', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'targetAmount', 'currentAmount',
+          'targetDate', 'monthlyContribution', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && isValidAmount(data.targetAmount)
+        && isValidAmount(data.currentAmount)
+        && isValidDateString(data.targetDate)
+        && isValidAmount(data.monthlyContribution)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- User Scoped Collections (Strict PII & Owner Isolation) ---
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && docId == 'profile' && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'currency', 'monthlyIncome', 'emergencyTargetMonths',
+            'cashReserve', 'riskProfile', 'needsPct', 'wantsPct',
+            'investPct', 'bufferPct', 'seededStarter', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    match /users/{userId}/budgets/{budgetId} {
+      allow get: if isValidId(userId) && isValidId(budgetId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(userId) && isValidId(budgetId)
+        && isOwner(userId)
+        && isValidBudget(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId) && isValidId(budgetId)
+        && isOwner(userId)
+        && isValidBudget(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['monthlyLimit', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'group', 'monthlyLimit', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(userId) && isValidId(budgetId) && isOwner(userId);
+    }
+
+    match /users/{userId}/transactions/{transactionId} {
+      allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(userId) && isValidId(transactionId)
+        && isOwner(userId)
+        && isValidTransaction(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId) && isValidId(transactionId)
+        && isOwner(userId)
+        && isValidTransaction(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['recurring', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'merchant', 'category', 'type', 'amount', 'recurring', 'note', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(userId) && isValidId(transactionId) && isOwner(userId);
+    }
+
+    match /users/{userId}/holdings/{holdingId} {
+      allow get: if isValidId(userId) && isValidId(holdingId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(userId) && isValidId(holdingId)
+        && isOwner(userId)
+        && isValidHolding(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId) && isValidId(holdingId)
+        && isOwner(userId)
+        && isValidHolding(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentPrice', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'symbol', 'name', 'assetClass', 'shares', 'avgCost',
+            'currentPrice', 'targetPct', 'dividendYieldPct', 'expenseRatioPct', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(userId) && isValidId(holdingId) && isOwner(userId);
+    }
+
+    match /users/{userId}/goals/{goalId} {
+      allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(userId) && isValidId(goalId)
+        && isOwner(userId)
+        && isValidGoal(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId) && isValidId(goalId)
+        && isOwner(userId)
+        && isValidGoal(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentAmount', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'targetAmount', 'currentAmount', 'targetDate', 'monthlyContribution', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(userId) && isValidId(goalId) && isOwner(userId);
+    }
+  }
+}

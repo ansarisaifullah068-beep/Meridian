@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user financial preferences, paycheck split targets, and PII stored strictly under owner-only path.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Owner email address (PII)."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "INR", "JPY"],
+          "description": "Preferred display currency code."
+        },
+        "monthlyIncome": {
+          "type": "number",
+          "description": "Expected monthly take-home income."
+        },
+        "emergencyTargetMonths": {
+          "type": "number",
+          "description": "Desired emergency fund runway in months."
+        },
+        "cashReserve": {
+          "type": "number",
+          "description": "Liquid cash reserve balance outside investment holdings."
+        },
+        "riskProfile": {
+          "type": "string",
+          "enum": ["conservative", "balanced", "growth"],
+          "description": "Risk tolerance for local Monte Carlo projection defaults."
+        },
+        "needsPct": {
+          "type": "number",
+          "description": "Target percentage of income for essential needs."
+        },
+        "wantsPct": {
+          "type": "number",
+          "description": "Target percentage of income for discretionary wants."
+        },
+        "investPct": {
+          "type": "number",
+          "description": "Target percentage of income for long-term investments."
+        },
+        "bufferPct": {
+          "type": "number",
+          "description": "Target percentage of income for cash reserve buffer."
+        },
+        "seededStarter": {
+          "type": "boolean",
+          "description": "Whether the user explicitly loaded starter template records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "currency",
+        "monthlyIncome",
+        "emergencyTargetMonths",
+        "cashReserve",
+        "riskProfile",
+        "needsPct",
+        "wantsPct",
+        "investPct",
+        "bufferPct",
+        "seededStarter",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BudgetCategory": {
+      "title": "BudgetCategory",
+      "description": "Monthly spending envelope category.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "group": {
+          "type": "string",
+          "enum": ["needs", "wants", "savings"]
+        },
+        "monthlyLimit": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "group", "monthlyLimit", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Individual income, expense, or investment contribution entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "merchant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income", "investment"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "recurring": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "merchant",
+        "category",
+        "type",
+        "amount",
+        "recurring",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Holding": {
+      "title": "Holding",
+      "description": "Investment portfolio position used for allocation drift and rebalancing math.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9.\\-]{1,12}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "assetClass": {
+          "type": "string",
+          "enum": ["equities", "bonds", "international", "cash", "crypto", "real_estate"]
+        },
+        "shares": {
+          "type": "number"
+        },
+        "avgCost": {
+          "type": "number"
+        },
+        "currentPrice": {
+          "type": "number"
+        },
+        "targetPct": {
+          "type": "number"
+        },
+        "dividendYieldPct": {
+          "type": "number"
+        },
+        "expenseRatioPct": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "name",
+        "assetClass",
+        "shares",
+        "avgCost",
+        "currentPrice",
+        "targetPct",
+        "dividendYieldPct",
+        "expenseRatioPct",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Target financial milestone tracked against Monte Carlo simulations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "targetAmount": {
+          "type": "number"
+        },
+        "currentAmount": {
+          "type": "number"
+        },
+        "targetDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthlyContribution": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "targetAmount",
+        "currentAmount",
+        "targetDate",
+        "monthlyContribution",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only financial settings and PII profile document."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetCategory" },
+      "description": "User's monthly budget category envelopes."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User's income, expense, and investment contribution ledger."
+    },
+    "/users/{userId}/holdings/{holdingId}": {
+      "schema": { "$ref": "#/entities/Holding" },
+      "description": "User's investment portfolio positions."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "User's long-term financial goals."
+    }
+  }
+}

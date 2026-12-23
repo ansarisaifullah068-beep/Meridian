@@ -1,0 +1,6 @@
+{
+  "name": "Meridian",
+  "description": "Minimalist personal finance tracker for monthly budgets, investment portfolios, and zero-API-key personalized financial guidance powered by local analytics and simulations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
